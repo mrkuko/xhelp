@@ -11,15 +11,15 @@ use std::process::{Command, Stdio};
 pub const EXT: &str = "xh";
 
 /// Starter topic, written on first run.
-const SEEDS: &[(&str, &str)] = &[
-    ("example", include_str!("../topics/example.xh")),
-];
+const SEEDS: &[(&str, &str)] = &[("example", include_str!("../topics/example.xh"))];
 
 pub fn dir() -> PathBuf {
     if let Some(d) = std::env::var_os("XHELP_DIR").filter(|d| !d.is_empty()) {
         return PathBuf::from(d);
     }
-    dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("xhelp")
+    dirs::data_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("xhelp")
 }
 
 /// Creates the folder (with starter topics) the first time.
@@ -60,7 +60,13 @@ pub fn is_repo(d: &Path) -> bool {
 
 /// Runs git quietly in the folder, returns (success, stdout+stderr).
 pub fn git(d: &Path, args: &[&str]) -> (bool, String) {
-    match Command::new("git").arg("-C").arg(d).args(args).stdin(Stdio::null()).output() {
+    match Command::new("git")
+        .arg("-C")
+        .arg(d)
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+    {
         Ok(o) => {
             let mut s = String::from_utf8_lossy(&o.stdout).into_owned();
             s.push_str(&String::from_utf8_lossy(&o.stderr));
@@ -72,7 +78,12 @@ pub fn git(d: &Path, args: &[&str]) -> (bool, String) {
 
 /// Runs git showing its output (for pull/push/clone).
 pub fn git_loud(d: &Path, args: &[&str]) -> bool {
-    Command::new("git").arg("-C").arg(d).args(args).status().is_ok_and(|s| s.success())
+    Command::new("git")
+        .arg("-C")
+        .arg(d)
+        .args(args)
+        .status()
+        .is_ok_and(|s| s.success())
 }
 
 /// If the folder is a git repo, commit all changes locally (no push).

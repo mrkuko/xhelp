@@ -81,7 +81,11 @@ impl Drop for Screen {
     }
 }
 
-fn run(secs: &[Vec<Line>], mut pages: Vec<Vec<Line>>, dim: &dyn Fn(&str) -> String) -> io::Result<()> {
+fn run(
+    secs: &[Vec<Line>],
+    mut pages: Vec<Vec<Line>>,
+    dim: &dyn Fn(&str) -> String,
+) -> io::Result<()> {
     let mut out = io::stdout();
     execute!(out, terminal::EnterAlternateScreen, cursor::Hide)?;
     let _screen = Screen;
@@ -95,7 +99,11 @@ fn run(secs: &[Vec<Line>], mut pages: Vec<Vec<Line>>, dim: &dyn Fn(&str) -> Stri
             queue!(out, cursor::MoveTo(0, r), Print(&l.text))?;
             r += height(l, cols as usize) as u16;
         }
-        let footer = format!(" page {}/{}   <-/a prev   ->/d next   q quit", i + 1, pages.len());
+        let footer = format!(
+            " page {}/{}   <-/a prev   ->/d next   q quit",
+            i + 1,
+            pages.len()
+        );
         queue!(out, cursor::MoveTo(0, rows - 1), Print(dim(&footer)))?;
         out.flush()?;
 
@@ -104,7 +112,9 @@ fn run(secs: &[Vec<Line>], mut pages: Vec<Vec<Line>>, dim: &dyn Fn(&str) -> Stri
                 let last = pages.len() - 1;
                 match k.code {
                     KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => break,
-                    KeyCode::Right | KeyCode::Down | KeyCode::Enter | KeyCode::PageDown => i = (i + 1).min(last),
+                    KeyCode::Right | KeyCode::Down | KeyCode::Enter | KeyCode::PageDown => {
+                        i = (i + 1).min(last)
+                    }
                     KeyCode::Left | KeyCode::Up | KeyCode::PageUp => i = i.saturating_sub(1),
                     KeyCode::Home => i = 0,
                     KeyCode::End => i = last,

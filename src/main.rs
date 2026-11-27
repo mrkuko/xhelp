@@ -11,16 +11,33 @@ use std::process::{exit, Command};
 use topic::{Line, Paint};
 
 const TEST_STORY: &str = include_str!("../assets/test.xh");
-const RESERVED: &[&str] = &["new", "add", "edit", "export", "rm", "sync", "path", "list", "help"];
+const RESERVED: &[&str] = &[
+    "new", "add", "edit", "export", "rm", "sync", "path", "list", "help",
+];
 
 const USAGE: &[(&str, &str)] = &[
     ("xhelp <topic>", "show a topic (a unique prefix is enough)"),
-    ("xhelp new <topic> [file]", "write a template to fill in (default ./<topic>.xh)"),
-    ("xhelp add <file> [topic]", "save a filled-in file into your topics (name = file name)"),
-    ("xhelp export <topic> [file]", "copy a stored topic out, edit it, then xhelp add it back"),
-    ("xhelp edit <topic>", "open the stored topic in $EDITOR directly"),
+    (
+        "xhelp new <topic> [file]",
+        "write a template to fill in (default ./<topic>.xh)",
+    ),
+    (
+        "xhelp add <file> [topic]",
+        "save a filled-in file into your topics (name = file name)",
+    ),
+    (
+        "xhelp export <topic> [file]",
+        "copy a stored topic out, edit it, then xhelp add it back",
+    ),
+    (
+        "xhelp edit <topic>",
+        "open the stored topic in $EDITOR directly",
+    ),
     ("xhelp rm <topic>", "delete a topic"),
-    ("xhelp sync [git-url]", "pull/push topics with git (url only the first time)"),
+    (
+        "xhelp sync [git-url]",
+        "pull/push topics with git (url only the first time)",
+    ),
     ("xhelp path", "show where your topics are stored"),
     ("xhelp -test", "long fake story to try the pager"),
 ];
@@ -41,7 +58,9 @@ fn main() {
             show_src(TEST_STORY, &paint);
             Ok(())
         }
-        ["path"] => store::ensure().map(|d| println!("{}", d.display())).map_err(err),
+        ["path"] => store::ensure()
+            .map(|d| println!("{}", d.display()))
+            .map_err(err),
         ["new", name, rest @ ..] if rest.len() <= 1 => cmd_new(name, rest.first(), force),
         ["add", file, rest @ ..] if rest.len() <= 1 => cmd_add(file, rest.first()),
         ["export", name, rest @ ..] if rest.len() <= 1 => cmd_export(name, rest.first(), force),
@@ -83,9 +102,13 @@ fn use_color() -> bool {
 fn valid_name(name: &str) -> Res {
     let ok = !name.is_empty()
         && !name.starts_with('-')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
     if !ok {
-        return Err(format!("bad topic name '{name}': use letters, digits, - and _"));
+        return Err(format!(
+            "bad topic name '{name}': use letters, digits, - and _"
+        ));
     }
     if RESERVED.contains(&name) {
         return Err(format!("'{name}' is a command, pick another topic name"));
@@ -99,7 +122,10 @@ fn read(path: &Path) -> Result<String, String> {
 
 fn write_new(path: &Path, body: &str, force: bool) -> Res {
     if path.exists() && !force {
-        return Err(format!("{} already exists (use -f to overwrite)", path.display()));
+        return Err(format!(
+            "{} already exists (use -f to overwrite)",
+            path.display()
+        ));
     }
     fs::write(path, body).map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
@@ -130,7 +156,10 @@ fn resolve(d: &Path, name: &str) -> Result<String, String> {
         [] => Err(format!("unknown topic '{name}' (xhelp lists them)")),
         many => Err(format!(
             "'{name}' matches several topics: {}",
-            many.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")
+            many.iter()
+                .map(|s| s.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
         )),
     }
 }
@@ -148,7 +177,9 @@ fn list(paint: &Paint) -> Res {
     let w = names.iter().map(|n| n.len()).max().unwrap_or(0).max(10);
     let mut sec = vec![Line::blank(), paint.title("xhelp topics")];
     for n in &names {
-        let desc = fs::read_to_string(store::path_of(&d, n)).map(|s| topic::parse(&s).desc).unwrap_or_default();
+        let desc = fs::read_to_string(store::path_of(&d, n))
+            .map(|s| topic::parse(&s).desc)
+            .unwrap_or_default();
         sec.push(paint.row(n, &desc, w));
     }
     if names.is_empty() {
@@ -172,12 +203,17 @@ fn cmd_new(name: &str, file: Option<&&str>, force: bool) -> Res {
     valid_name(name)?;
     let d = store::ensure().map_err(err)?;
     if store::path_of(&d, name).exists() {
-        return Err(format!("topic '{name}' already exists, get it with: xhelp export {name}"));
+        return Err(format!(
+            "topic '{name}' already exists, get it with: xhelp export {name}"
+        ));
     }
     let path = out_file(name, file);
     write_new(&path, &topic::TEMPLATE.replace("{name}", name), force)?;
     println!("template written to {}", path.display());
-    println!("fill it in, then save it with: xhelp add {}", path.display());
+    println!(
+        "fill it in, then save it with: xhelp add {}",
+        path.display()
+    );
     Ok(())
 }
 
@@ -187,7 +223,10 @@ fn cmd_export(name: &str, file: Option<&&str>, force: bool) -> Res {
     let path = out_file(&name, file);
     write_new(&path, &read(&store::path_of(&d, &name))?, force)?;
     println!("'{name}' copied to {}", path.display());
-    println!("after editing save it back with: xhelp add {}", path.display());
+    println!(
+        "after editing save it back with: xhelp add {}",
+        path.display()
+    );
     Ok(())
 }
 
@@ -198,7 +237,9 @@ fn check(src: &str) -> Result<Option<String>, String> {
         return Err("no sections or rows found, is this an xhelp file?".into());
     }
     if t.desc.is_empty() {
-        return Ok(Some("no '@ description' line, the topic list will show it without one".into()));
+        return Ok(Some(
+            "no '@ description' line, the topic list will show it without one".into(),
+        ));
     }
     Ok(None)
 }
@@ -210,7 +251,11 @@ fn cmd_add(file: &str, name: Option<&&str>) -> Res {
         None => src_path
             .file_stem()
             .and_then(|s| s.to_str())
-            .ok_or_else(|| format!("cannot take a topic name from '{file}', give one: xhelp add {file} <topic>"))?
+            .ok_or_else(|| {
+                format!(
+                    "cannot take a topic name from '{file}', give one: xhelp add {file} <topic>"
+                )
+            })?
             .to_string(),
     };
     valid_name(&name)?;
@@ -234,7 +279,11 @@ fn cmd_edit(name: &str) -> Res {
         Ok(n) => n,
         Err(_) => {
             valid_name(name)?;
-            fs::write(store::path_of(&d, name), topic::TEMPLATE.replace("{name}", name)).map_err(err)?;
+            fs::write(
+                store::path_of(&d, name),
+                topic::TEMPLATE.replace("{name}", name),
+            )
+            .map_err(err)?;
             name.to_string()
         }
     };
@@ -248,9 +297,19 @@ fn cmd_edit(name: &str) -> Res {
 }
 
 fn open_editor(path: &Path) -> Res {
-    let configured = std::env::var("VISUAL").or_else(|_| std::env::var("EDITOR")).ok().filter(|e| !e.trim().is_empty());
-    let fallbacks: &[&str] = if cfg!(windows) { &["notepad"] } else { &["nano", "vi"] };
-    let candidates: Vec<String> = configured.into_iter().chain(fallbacks.iter().map(|s| s.to_string())).collect();
+    let configured = std::env::var("VISUAL")
+        .or_else(|_| std::env::var("EDITOR"))
+        .ok()
+        .filter(|e| !e.trim().is_empty());
+    let fallbacks: &[&str] = if cfg!(windows) {
+        &["notepad"]
+    } else {
+        &["nano", "vi"]
+    };
+    let candidates: Vec<String> = configured
+        .into_iter()
+        .chain(fallbacks.iter().map(|s| s.to_string()))
+        .collect();
     for cmdline in &candidates {
         let mut parts = cmdline.split_whitespace();
         let Some(prog) = parts.next() else { continue };
@@ -268,13 +327,18 @@ fn open_editor(path: &Path) -> Res {
             }
         }
     }
-    Err(format!("no editor found, set EDITOR or edit {} yourself", path.display()))
+    Err(format!(
+        "no editor found, set EDITOR or edit {} yourself",
+        path.display()
+    ))
 }
 
 fn cmd_rm(name: &str, force: bool) -> Res {
     let d = store::ensure().map_err(err)?;
     if !store::path_of(&d, name).exists() {
-        return Err(format!("unknown topic '{name}' (give the full name to delete)"));
+        return Err(format!(
+            "unknown topic '{name}' (give the full name to delete)"
+        ));
     }
     if !force {
         print!("delete topic '{name}'? [y/N] ");
@@ -301,13 +365,19 @@ fn cmd_sync(url: Option<&str>) -> Res {
             println!("your topics folder is not a git repo yet: {}", d.display());
             println!("make an empty (private) repo on GitHub etc., then run once:");
             println!("  xhelp sync <git-url>");
-            println!("on the first machine this uploads your topics; on the next ones it downloads them");
+            println!(
+                "on the first machine this uploads your topics; on the next ones it downloads them"
+            );
             return Ok(());
         };
         return sync_setup(&d, url);
     }
     if let Some(url) = url {
-        let sub = if store::git(&d, &["remote", "get-url", "origin"]).0 { "set-url" } else { "add" };
+        let sub = if store::git(&d, &["remote", "get-url", "origin"]).0 {
+            "set-url"
+        } else {
+            "add"
+        };
         let (ok, out) = store::git(&d, &["remote", sub, "origin", url]);
         if !ok {
             return Err(out);
@@ -353,10 +423,18 @@ fn sync_setup(d: &Path, url: &str) -> Res {
         return Ok(());
     }
     // remote has topics: take them, keep the local folder as a backup
-    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_secs()).unwrap_or(0);
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|t| t.as_secs())
+        .unwrap_or(0);
     let backup = d.with_file_name(format!("xhelp-backup-{stamp}"));
     fs::rename(d, &backup).map_err(|e| format!("cannot move {} aside: {e}", d.display()))?;
-    let cloned = Command::new("git").arg("clone").arg(url).arg(d).status().is_ok_and(|s| s.success());
+    let cloned = Command::new("git")
+        .arg("clone")
+        .arg(url)
+        .arg(d)
+        .status()
+        .is_ok_and(|s| s.success());
     if !cloned {
         let _ = fs::remove_dir_all(d);
         fs::rename(&backup, d).map_err(err)?;

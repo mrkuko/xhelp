@@ -41,7 +41,10 @@ pub fn parse(src: &str) -> Topic {
             let t = t.strip_prefix('\\').unwrap_or(t);
             let t = t.strip_suffix(" ::").unwrap_or(t);
             let (cmd, d) = t.split_once(" :: ").unwrap_or((t, ""));
-            items.push(Item::Row(cmd.trim_end().to_string(), d.trim_start().to_string()));
+            items.push(Item::Row(
+                cmd.trim_end().to_string(),
+                d.trim_start().to_string(),
+            ));
         }
     }
     Topic { desc, items }
@@ -104,10 +107,16 @@ pub struct Line {
 
 impl Line {
     fn new(plain: &str, text: String) -> Line {
-        Line { width: plain.chars().count(), text }
+        Line {
+            width: plain.chars().count(),
+            text,
+        }
     }
     pub fn blank() -> Line {
-        Line { text: String::new(), width: 0 }
+        Line {
+            text: String::new(),
+            width: 0,
+        }
     }
     pub fn is_blank(&self) -> bool {
         self.width == 0
