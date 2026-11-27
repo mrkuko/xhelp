@@ -1,4 +1,7 @@
 target/
+build/
+dist/
+stage/
 
 # personal topics, not for the public repo (only the starter example is tracked)
 topics/*

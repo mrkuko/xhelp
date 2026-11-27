@@ -1,0 +1,189 @@
+# Builds static binaries and packages and attaches them to a release. Runs on a pushed tag like v0.2.0.
+# An optional suffix (v0.3.0-alpha) stays in all names and is ignored for the logic:
+#   vX.Y.0[-suffix]  full release: a DRAFT (publish it by hand after reading the notes), marked Latest
+#   vX.Y.Z[-suffix]  (Z > 0) nightly: published at once as a pre-release
+# The tag must equal `version` in Cargo.toml (checked in every build job). Notes come from the commit messages.
+name: Release
+run-name: Release ${{ github.ref_name }}
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: # manual run: builds everything as workflow artifacts, no release
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest,    arch: x86_64,  target: x86_64-unknown-linux-musl }
+          - { runner: ubuntu-24.04-arm, arch: aarch64, target: aarch64-unknown-linux-musl }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version (must match the tag)
+        run: |
+          v=$(sh .github/scripts/version.sh)
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build (static, runs on any distro)
+        run: |
+          sudo apt-get install -y musl-tools
+          cargo build --locked --release --target ${{ matrix.target }}
+          file target/${{ matrix.target }}/release/xhelp | grep -q 'static' || { echo "not a static binary"; exit 1; }
+
+      - name: Package
+        run: |
+          name=xhelp-$VERSION-linux-${{ matrix.arch }}
+          sh packaging/stage-archive.sh "$name" target/${{ matrix.target }}/release/xhelp   # binary, README with its images, license
+          tar czf "$name.tar.gz" "$name"
+          cp target/${{ matrix.target }}/release/xhelp xhelp-bin
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          if-no-files-found: error
+          path: "*.tar.gz"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bin-${{ matrix.arch }}
+          if-no-files-found: error
+          path: xhelp-bin
+
+  # One nfpm definition (packaging/nfpm.yaml) -> .deb, .rpm and Arch package, per CPU, from the static binary.
+  packages:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64,  nfarch: amd64 }
+          - { arch: aarch64, nfarch: arm64 }
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: bin-${{ matrix.arch }}
+
+      - name: Build the packages
+        run: |
+          version=$(sh .github/scripts/version.sh)
+          sh packaging/build-packages.sh "$version" ${{ matrix.nfarch }} xhelp-bin dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ matrix.arch }}
+          if-no-files-found: error
+          path: dist/*
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version (must match the tag)
+        run: |
+          v=$(sh .github/scripts/version.sh)
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - name: Build (universal arm64 + x86_64)
+        run: |
+          cargo build --locked --release --target aarch64-apple-darwin
+          cargo build --locked --release --target x86_64-apple-darwin
+          lipo -create -output xhelp \
+            target/aarch64-apple-darwin/release/xhelp target/x86_64-apple-darwin/release/xhelp
+          lipo -info xhelp
+
+      - name: Package
+        run: |
+          name=xhelp-$VERSION-macos-universal
+          sh packaging/stage-archive.sh "$name" xhelp
+          tar czf "$name.tar.gz" "$name"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          if-no-files-found: error
+          path: "*.tar.gz"
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static # no Visual C++ runtime needed on the user's PC
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version (must match the tag)
+        run: |
+          v=$(sh .github/scripts/version.sh)
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build
+        run: cargo build --locked --release
+
+      - name: Package
+        run: |
+          name=xhelp-$VERSION-windows-x86_64
+          sh packaging/stage-archive.sh "$name" target/release/xhelp.exe
+          7z a "$name.zip" "$name"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          if-no-files-found: error
+          path: "*.zip"
+
+  release:
+    needs: [linux, packages, macos, windows]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the notes need the full history and the tags
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: "{linux-*,packages-*,macos,windows}" # not the raw bin-* artifacts
+          merge-multiple: true
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum * > SHA256SUMS)
+          DIST=dist sh .github/scripts/release-notes.sh "$GITHUB_REF_NAME" > RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
+          # Full release = X.Y.0 (any suffix is ignored), otherwise a nightly.
+          base=${GITHUB_REF_NAME#v}; base=${base%%-*}
+          case "$base" in
+            *.*.0) flags="--draft --latest"; title="xhelp ${GITHUB_REF_NAME#v}" ;;
+            *)     flags="--prerelease";     title="xhelp ${GITHUB_REF_NAME#v} (nightly)" ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "$title" --notes-file RELEASE_NOTES.md $flags

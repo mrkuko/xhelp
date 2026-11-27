@@ -1,0 +1,33 @@
+# One definition for the .deb, .rpm and Arch packages (nfpm). Wraps the static Linux binary.
+# Run through packaging/build-packages.sh, which stages the files under build/pkgroot first
+# (nfpm does not expand variables in `src`, hence the fixed paths) and sets VERSION and ARCH.
+name: xhelp
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: utils
+priority: optional
+maintainer: mrkuko <emanuelcisar@gmail.com>
+description: |
+  Your own terminal cheatsheets.
+  Write topics in a tiny markup (.xh files) and get aligned, colored, paged output.
+  A single static binary, no dependencies.
+vendor: mrkuko
+homepage: https://github.com/mrkuko/xhelp
+license: MIT
+
+contents:
+  - src: build/pkgroot/xhelp
+    dst: /usr/bin/xhelp
+    file_info:
+      mode: 0755
+      owner: root
+      group: root
+  - src: build/pkgroot/README.md
+    dst: /usr/share/doc/xhelp/README.md
+    file_info:
+      mode: 0644
+  - src: build/pkgroot/LICENSE
+    dst: /usr/share/licenses/xhelp/LICENSE
+    file_info:
+      mode: 0644

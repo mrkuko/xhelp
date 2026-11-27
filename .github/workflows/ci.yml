@@ -1,0 +1,97 @@
+# Build, lint and smoke-test on every push to main and every pull request. Also builds the Linux packages
+# exactly as a release does, so a broken packaging definition shows up here and not at release time.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        if: runner.os == 'Linux'
+        run: cargo fmt --check
+
+      - name: Lint (warnings are errors)
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Build
+        run: cargo build --locked --release
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Smoke test
+        run: |
+          x=$PWD/target/release/xhelp
+          [ -f "$x.exe" ] && x=$x.exe
+          export XHELP_DIR=$RUNNER_TEMP/xhelp-topics
+          "$x" --version
+          "$x" | grep -q example                      # first run writes the starter topic
+          "$x" example | grep -q "MOVING AROUND"
+          "$x" ex | grep -q "MOVING AROUND"           # unique prefix
+          "$x" -test > /dev/null
+          cd "$RUNNER_TEMP"
+          "$x" new demo                               # template -> add -> show -> rm
+          "$x" add demo.xh
+          "$x" demo | grep -q "ROWS: command"
+          "$x" rm demo -f
+          ! "$x" nosuchtopic 2>/dev/null
+
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build (static)
+        run: |
+          sudo apt-get install -y musl-tools
+          cargo build --locked --release --target x86_64-unknown-linux-musl
+          bin=target/x86_64-unknown-linux-musl/release/xhelp
+          file "$bin"
+          file "$bin" | grep -q 'static' || { echo "not a static binary"; exit 1; }
+
+      - name: Archive layout (README images and links)
+        run: sh packaging/stage-archive.sh stage target/x86_64-unknown-linux-musl/release/xhelp && ls -R stage
+
+      - name: Build the packages
+        run: |
+          version=$(sh .github/scripts/version.sh)
+          sh packaging/build-packages.sh "$version" amd64 target/x86_64-unknown-linux-musl/release/xhelp dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          if-no-files-found: error
+          path: dist/*
