@@ -1,0 +1,5 @@
+target/
+
+# personal topics, not for the public repo (only the starter example is tracked)
+topics/*
+!topics/example.xh

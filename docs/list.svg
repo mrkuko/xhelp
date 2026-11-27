@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="741" height="142" viewBox="0 0 741 142" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14">
+<rect width="741" height="142" rx="10" fill="#1e1f29"/>
+<circle cx="20" cy="18" r="6" fill="#ff5f56"/><circle cx="40" cy="18" r="6" fill="#ffbd2e"/><circle cx="60" cy="18" r="6" fill="#27c93f"/>
+<text x="370.5" y="22" fill="#6c7086" text-anchor="middle" font-size="12">xhelp</text>
+<text x="18" y="64" xml:space="preserve"><tspan fill="#89b4fa">$</tspan><tspan fill="#cdd6f4"> xhelp</tspan></text>
+<text x="18" y="104" fill="#89dceb" font-weight="bold" xml:space="preserve">== xhelp topics ==</text>
+<text x="18" y="124" xml:space="preserve"><tspan fill="#a6e3a1">  example    </tspan><tspan fill="#7f849c">Example: terminal basics, also a model for your own topics</tspan></text>
+</svg>

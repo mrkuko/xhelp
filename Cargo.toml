@@ -1,0 +1,13 @@
+[package]
+name = "xhelp"
+version = "0.2.0"
+edition = "2021"
+description = "Personal quick cheatsheets in the terminal"
+
+[dependencies]
+crossterm = "0.29"
+dirs = "7"
+
+[profile.release]
+strip = true
+lto = true

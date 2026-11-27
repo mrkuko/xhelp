@@ -1,0 +1,25 @@
+@ Example: terminal basics, also a model for your own topics
+
+# MOVING AROUND
+pwd                :: where am I
+ls -la             :: list files, including hidden ones (Windows: dir)
+cd <folder>        :: go into a folder
+cd ..              :: go up one level
+cd ~               :: go to your home folder
+> cd - jumps back to the previous folder (Linux/macOS)
+
+# FILES
+cp <from> <to>     :: copy a file
+mv <from> <to>     :: move or rename
+rm <file>          :: delete a file (no trash, careful!)
+mkdir -p <path>    :: make a folder, with parents
+cat <file>         :: print a file
+
+# SEARCHING
+grep -rn "text" .  :: find text in files below this folder
+find . -name "*.md" :: find files by name
+
+# MAKE YOUR OWN
+xhelp new mytopic  :: write a template to fill in
+xhelp add mytopic.xh :: save it, then show it with: xhelp mytopic
+> this topic is only an example, delete it with: xhelp rm example
