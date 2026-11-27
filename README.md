@@ -7,6 +7,8 @@
 A small terminal tool that shows the commands and shortcuts *you* keep forgetting,
 written by you, in plain text files, synced with git.
 
+[![CI](https://github.com/mrkuko/xhelp/actions/workflows/ci.yml/badge.svg)](https://github.com/mrkuko/xhelp/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/mrkuko/xhelp?color=4c8&cacheSeconds=600)](https://github.com/mrkuko/xhelp/releases/latest)
 ![Rust](https://img.shields.io/badge/Rust-2021-orange?logo=rust)
 ![Linux](https://img.shields.io/badge/Linux-supported-success?logo=linux&logoColor=white)
 ![Windows](https://img.shields.io/badge/PowerShell%20%26%20cmd-supported-success?logo=windows&logoColor=white)
@@ -33,19 +35,36 @@ in your own words, the way you wrote them down the last time you figured it out.
 
 ## Install
 
+Download from the [latest release](https://github.com/mrkuko/xhelp/releases/latest).
+Every build is one static binary with no dependencies.
+
+| System | File | Install |
+|---|---|---|
+| Debian, Ubuntu | `xhelp_*_amd64.deb` / `arm64` | `sudo apt install ./xhelp_*.deb` |
+| Fedora, openSUSE | `xhelp-*.x86_64.rpm` / `aarch64` | `sudo dnf install ./xhelp-*.rpm` (openSUSE: `sudo zypper install ./xhelp-*.rpm`) |
+| Arch Linux | `xhelp-*-x86_64.pkg.tar.zst` / `aarch64` | `sudo pacman -U xhelp-*.pkg.tar.zst` |
+| any Linux | `xhelp-*-linux-x86_64.tar.gz` / `aarch64` | unpack, copy `xhelp` to `~/.local/bin` or `/usr/local/bin` |
+| Windows | `xhelp-*-windows-x86_64.zip` | unzip, put `xhelp.exe` in a folder on your `PATH`; works in PowerShell and cmd |
+| macOS (Apple silicon and Intel) | `xhelp-*-macos-universal.tar.gz` | unpack, `sudo mv xhelp /usr/local/bin/` |
+
+> **macOS:** the binary is not signed. If macOS blocks it, run
+> `xattr -d com.apple.quarantine /usr/local/bin/xhelp` once.
+
+Checksums for every file are in `SHA256SUMS` on the release page.
+
+### Build from source
+
 You need [Rust](https://rustup.rs) (stable).
 
 ```sh
-git clone https://github.com/<your-user>/xhelp.git
+git clone https://github.com/mrkuko/xhelp.git
 cd xhelp
 cargo install --path .
 ```
 
 This puts `xhelp` in `~/.cargo/bin` (Linux) or `%USERPROFILE%\.cargo\bin` (Windows),
-which rustup already adds to your `PATH`.
-
-> **Windows:** building needs the MSVC build tools (rustup offers them during install).
-> The finished `xhelp.exe` works the same in PowerShell, cmd and Windows Terminal.
+which rustup already adds to your `PATH`. On Windows, building needs the MSVC build tools
+(rustup offers them during install).
 
 ## Quick start
 
@@ -182,6 +201,8 @@ src/
   pager.rs    section-aware pager (crossterm)
   store.rs    topics folder and git
 topics/       the starter topic built into the binary
+packaging/    .deb / .rpm / Arch packages (nfpm) and release archives
+.github/      CI on every push, releases on every tag
 assets/       the -test story
 docs/         README images
 ```
