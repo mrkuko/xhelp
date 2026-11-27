@@ -3,6 +3,8 @@ name = "xhelp"
 version = "0.2.0"
 edition = "2021"
 description = "Personal quick cheatsheets in the terminal"
+license = "MIT"
+repository = "https://github.com/mrkuko/xhelp"
 
 [dependencies]
 crossterm = "0.29"
